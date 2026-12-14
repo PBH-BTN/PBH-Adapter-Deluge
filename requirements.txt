@@ -1,2 +1,2 @@
 deluge
-libtorrent==1.2.19
+libtorrent>=1.2.19,<3

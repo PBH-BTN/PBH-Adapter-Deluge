@@ -1,4 +1,4 @@
-from dataclasses import dataclass, asdict, fields
+from dataclasses import dataclass, asdict, field, fields
 from datetime import datetime
 
 from deluge_peerbanhelperadapter.model.base import BaseModel
@@ -12,8 +12,6 @@ LT_STATUS_NAMES = [
     "net.recv_bytes",
     "net.recv_ip_overhead_bytes",
     "net.recv_tracker_bytes",
-    "net.limiter_up_bytes",
-    "net.limiter_down_bytes",
     "net.recv_redundant_bytes",
     "net.recv_failed_bytes",
     "dht.dht_bytes_in",
@@ -28,7 +26,7 @@ LT_STATUS_NAMES = [
 @dataclass
 class PersistenceStatus(BaseModel):
     # 最后统计时间戳
-    stats_last_timestamp: int = int(datetime.now().timestamp())
+    stats_last_timestamp: int = field(default_factory=lambda: int(datetime.now().timestamp()))
 
     # 接收的有效载荷字节数(recv_payload_bytes)
     total_payload_download: int = 0
@@ -65,21 +63,12 @@ class PersistenceStatus(BaseModel):
     total_upload: int = 0
 
     def __add__(self, other):
-        # 实现两个 Vector 对象的相加
-        if isinstance(other, PersistenceStatus):
-            self.total_payload_download = self.total_payload_download + other.total_payload_download
-            self.total_payload_upload = self.total_payload_upload + other.total_payload_upload
-            self.ip_overhead_download = self.ip_overhead_download + other.ip_overhead_download
-            self.ip_overhead_upload = self.ip_overhead_upload + other.ip_overhead_upload
-            self.tracker_download = self.tracker_download + other.tracker_download
-            self.tracker_upload = self.tracker_upload + other.tracker_upload
-            self.dht_download = self.dht_download + other.dht_download
-            self.dht_upload = self.dht_upload + other.dht_upload
-            self.total_wasted = self.total_wasted + other.total_wasted
-            self.total_download = self.total_download + other.total_download
-            self.total_upload = self.total_upload + other.total_upload
-            return self
-        return NotImplemented
+        if not isinstance(other, PersistenceStatus):
+            return NotImplemented
+        result = type(self)(**self.dist())
+        for key in _persistence_fields - {"stats_last_timestamp"}:
+            setattr(result, key, getattr(self, key) + getattr(other, key))
+        return result
 
     def persistence_dist(self) -> dict:
         return asdict(self)
@@ -132,6 +121,26 @@ class SessionStatus(PersistenceStatus):
     # 已连接的对等方数量(num_peers_connected)
     peers_count: int = 0
 
+    def update_counters(self, stats, interval):
+        def counter(field, rate, value):
+            previous = getattr(self, field)
+            setattr(self, rate, max(0, value - previous) / interval if interval > 0 else 0)
+            setattr(self, field, value)
+
+        for direction, prefix, dht in (("download", "recv", "in"), ("upload", "sent", "out")):
+            key = "net." + prefix
+            overhead = stats.get(key + "_ip_overhead_bytes", 0)
+            counter("total_" + direction, direction + "_rate", stats.get(key + "_bytes", 0) + overhead)
+            counter("total_payload_" + direction, "payload_" + direction + "_rate", stats[key + "_payload_bytes"])
+            counter("ip_overhead_" + direction, "ip_overhead_" + direction + "_rate", overhead)
+            counter("tracker_" + direction, "tracker_" + direction + "_rate", stats.get(key + "_tracker_bytes", 0))
+            counter("dht_" + direction, "dht_" + direction + "_rate", stats.get("dht.dht_bytes_" + dht, 0))
+
+        self.total_wasted = stats.get("net.recv_redundant_bytes", 0) + stats.get("net.recv_failed_bytes", 0)
+        self.dht_nodes = stats.get("dht.dht_nodes", 0)
+        self.disk_read_queue = stats.get("peer.num_peers_up_disk", 0)
+        self.disk_write_queue = stats.get("peer.num_peers_down_disk", 0)
+        self.peers_count = stats.get("peer.num_peers_connected", 0)
 
     def persistence_dist(self) -> dict:
         dist = asdict(self)

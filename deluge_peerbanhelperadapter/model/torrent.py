@@ -60,7 +60,7 @@ class Peer(BaseModel):
     download_rate_peak: int = 0
     # 上传速率峰值
     upload_rate_peak: int = 0
-    # 进度每分钟百分比
+    # 进度（百万分比）
     progress_ppm: int = 0
 
     def dist(self) -> dict:
