@@ -1,0 +1,3 @@
+-r requirements.txt
+deluge==2.2.0
+libtorrent>=1.2.19,<3

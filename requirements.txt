@@ -1,2 +1,2 @@
-deluge
-libtorrent>=1.2.19,<3
+# Deluge loads egg plugins through pkg_resources.
+setuptools==80.9.0

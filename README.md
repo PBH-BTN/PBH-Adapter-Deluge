@@ -5,6 +5,24 @@
 
 在 [版本发布页](https://github.com/PBH-BTN/PBH-Adapter-Deluge/releases) 下载和您 Deluge 版本匹配的版本 Egg，如果没有特殊说明，请下载最新的。
 
+每次推送和 PR 都会自动构建。要试用开发版，请在 [GitHub Actions](https://github.com/PBH-BTN/PBH-Adapter-Deluge/actions/workflows/build-egg.yml) 中打开对应的构建记录，从 Artifacts 下载与 Deluge 所用 Python 主次版本匹配的压缩包，解压后安装其中的 `.egg` 文件。
+
+## 本地构建
+
+在已激活的 Python 虚拟环境中运行以下命令。打包只需要 setuptools，Deluge 和 libtorrent 由运行插件的宿主提供。
+
+```sh
+python -m pip install -r requirements.txt
+python setup.py bdist_egg
+```
+
+生成的文件位于 `dist/`。如需运行单元测试，可使用 Python 3.12 安装测试依赖并执行以下命令。
+
+```sh
+python -m pip install -r requirements-test.txt
+python -m unittest discover -s tests
+```
+
 ## 在 Deluge 中安装
 
 如果是 Linux 用户，请自行将 egg 放在配置文件夹中。
